@@ -4,106 +4,94 @@
 
 [![Release](https://img.shields.io/github/v/release/aileron-projects/go-fastmatch?sort=semver)](https://github.com/aileron-projects/go-fastmatch/releases)
 [![Reference](https://pkg.go.dev/badge/github.com/aileron-projects/go-fastmatch.svg)](https://pkg.go.dev/github.com/aileron-projects/go-fastmatch)
-[![DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/aileron-projects/go-fastmatch)
 [![Test](https://github.com/aileron-projects/go-fastmatch/actions/workflows/test.yaml/badge.svg)](https://github.com/aileron-projects/go-fastmatch/actions/workflows/test.yaml)
-
-[![Insights](https://badgen.net/badge/Insights/open%2Fsource%2Finsights/cyan)](https://deps.dev/go/github.com%2Faileron-projects%2Fgo-fastmatch)
-[![Insights](https://badgen.net/badge/Insights/OSS%2FInsight/orange)](https://ossinsight.io/analyze/aileron-projects/go-fastmatch)
+[![Wiki](https://img.shields.io/badge/-DeepWiki-grey?logo=github)](https://deepwiki.com/aileron-projects/go-fastmatch)
+[![Insights](https://img.shields.io/badge/-OSS%20Insights-grey?logo=github)](https://deps.dev/go/github.com%2Faileron-projects%2Fgo-fastmatch)
 
 </div>
 
 # go-fastmatch
 
-**Simple and fast text pattern matching library for Go.**
+**Simple and fast wildcard pattern matching for Go.**
 
 ## Features
 
-- Fast pattern matching
-- Simple expression
-- General pourpose
+- **Fast**: about 3-4x faster than [path.Match](https://pkg.go.dev/path#Match), zero allocations
+- **Simple**: only `*`, `?` and `\` escape
+- **General purpose**: not tied to paths; `*` also matches `/`
+- **No runtime dependencies**: standard library only
 
-Why we need simple & fast pattern matcher?
+Why another matcher?
 
-- Standard [path.Match](https://pkg.go.dev/path#Match) is **specific** for path matching
-- Standard [filepath.Match](https://pkg.go.dev/path/filepath#Match) is **specific** for file path matching
-- Standard [regexp](https://pkg.go.dev/regexp) is for fully featured pattern matching but **slow**
+- [path.Match](https://pkg.go.dev/path#Match) and [filepath.Match](https://pkg.go.dev/path/filepath#Match) are **specific** to (file) paths
+- [regexp](https://pkg.go.dev/regexp) is fully featured but **slow** and verbose for simple wildcards
 
-## Usages
+## Installation
+
+```sh
+go get github.com/aileron-projects/go-fastmatch
+```
+
+## Usage
+
+```go
+import "github.com/aileron-projects/go-fastmatch"
+
+matched, err := fastmatch.Match(`Hello *!`, `Hello world !!`) // true, nil
+```
 
 ### Syntax
-
-The syntax is very similar with standard [path.Match](https://pkg.go.dev/path#Match) and [filepath.Match](https://pkg.go.dev/path/filepath#Match).
 
 ```txt
 pattern:
     { term }
 term:
-    '*'         matches any sequence of characters
+    '*'         matches any sequence of characters (including empty)
     '?'         matches any single character
     c           matches character c (c != '*', '?', '\\')
     '\\' c      matches character c
 ```
 
-### Basic example
+| Pattern     | Matches                        | Does not match   |
+| ----------- | ------------------------------ | ---------------- |
+| `Hello *!`  | `Hello world !!`, `Hello Go !` | `Hello world ??` |
+| `f?o`       | `foo`, `f_o`                   | `fo`, `fooo`     |
+| `*.txt`     | `a.txt`, `dir/a.txt`           | `a.txt.bak`      |
+| `Hello \*!` | `Hello *!`                     | `Hello world !`  |
 
-```go
-pattern := `Hello *!`
+### Errors
 
-fastmatch.Match(pattern, `Hello world !!`) // true
-fastmatch.Match(pattern, `Hello Go !!`)    // true
-fastmatch.Match(pattern, `Hello world ??`) // false
+The only error is [ErrBadPattern](https://pkg.go.dev/github.com/aileron-projects/go-fastmatch#ErrBadPattern),
+returned when the pattern ends with an unescaped `\` (e.g. `foo\`).
+
+### Differences from path.Match
+
+|                                   | fastmatch       | path.Match      |
+| --------------------------------- | --------------- | --------------- |
+| `*` matches `/`                   | Yes             | No              |
+| Character classes (`[a-z]`)       | No (literal)    | Yes             |
+| `?` matches                       | a single byte   | a single rune   |
+
+> [!NOTE]
+> `?` matches a single **byte**, so a multi-byte UTF-8 character such as `あ` requires `???`.
+
+## Benchmarks
+
+Compared with `path.Match` and `filepath.Match` using the pattern in [match_benchmark_test.go](./match_benchmark_test.go).
+
+```sh
+go test -run=^$ -bench=. -benchmem
 ```
 
-### Special character escape
+Example result (Apple M4, Go 1.26):
 
-Use `\` to escape special characters `*`, `?` and `\`.
-
-```go
-pattern := `Hello \*!`
-
-fastmatch.Match(pattern, `Hello world !!`) // false
-fastmatch.Match(pattern, `Hello *!`)       // true
+```txt
+BenchmarkFastMatch-10        3545668     322.4 ns/op    0 B/op    0 allocs/op
+BenchmarkPathMatch-10        1000000    1190   ns/op    0 B/op    0 allocs/op
+BenchmarkFilepathMatch-10     984002    1169   ns/op    0 B/op    0 allocs/op
 ```
 
 ## Docs & Examples
 
 - GoDoc: <https://pkg.go.dev/github.com/aileron-projects/go-fastmatch>
 - Examples: [example_test.go](./example_test.go)
-
-## Benchmarks
-
-Used pattern and match string are:
-
-```go
-var matchStr = `
-Go is
-- An open-source programming language supported by Google.
-- Easy to learn and great for teams.
-- Built-in concurrency and a robust standard library.
-- Large ecosystem of partners, communities, and tools.
-`
-
-var matchPattern = `
-Go is
-- An op*-so* p?o?r?m?i?g l*e su*orted by Google.
-- Easy to le??? and great *** teams.
-- Built-in c*o*n*c*u*r*r*e*n*c*y and a robust stand* lib*.
-- Large ecosystem of partners, communities, and tools.*
-`
-```
-
-Results (formatted):
-
-```txt
-
-                         iteration          speed     heap    allocation
-                           -------  -------------   ------   -----------
-BenchmarkFastMatch-8       1796689    658.6 ns/op   0 B/op   0 allocs/op ★
-BenchmarkPathMatch-8        574101   2309.0 ns/op   0 B/op   0 allocs/op
-BenchmarkFilepathMatch-8    722451   1913.0 ns/op   0 B/op   0 allocs/op
-```
-
-## References
-
-- [path#Match](https://pkg.go.dev/path#Match)
-- [path/filepath#Match](https://pkg.go.dev/path/filepath#Match)
