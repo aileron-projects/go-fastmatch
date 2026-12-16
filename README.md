@@ -17,7 +17,7 @@
 ## Features
 
 - **Fast**: about 3-4x faster than [path.Match](https://pkg.go.dev/path#Match), zero allocations
-- **Simple**: only `*`, `?` and `\` escape
+- **Simple**: supports only `*`, `?`, and `\` (escape)
 - **General purpose**: not tied to paths; `*` also matches `/`
 - **No runtime dependencies**: standard library only
 

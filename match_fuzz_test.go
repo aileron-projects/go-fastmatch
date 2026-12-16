@@ -9,7 +9,7 @@ import (
 	"github.com/aileron-projects/go-fastmatch"
 )
 
-func FuzzReverse(f *testing.F) {
+func FuzzMatch(f *testing.F) {
 	f.Fuzz(func(t *testing.T, n int8) {
 		target := randString(n / 5)  // Adjust length.
 		pattern := randString(n / 2) // Adjust length.

@@ -4,27 +4,28 @@ import (
 	"errors"
 )
 
-// ErrBadPattern tells that the pattern is malformed.
+// ErrBadPattern indicates that the pattern is malformed.
 var ErrBadPattern = errors.New("go-fastmatch/fastmatch: bad pattern")
 
-// Match reports whether the str matches the pattern.
-// Match is simpler and faster match function
-// similar to [path.Match] or [path/filepath.Match].
-// The only error returned is [ErrBadPattern] when the given pattern
-// has single "\\" at the end of its pattern.
+// Match reports whether str matches the pattern.
+// Match is a simpler and faster alternative to
+// [path.Match] and [path/filepath.Match].
+// Unlike them, it is not specific to paths: '*' also matches '/'.
+// The only possible error is [ErrBadPattern], which is returned
+// when the pattern ends with an unescaped '\\'.
 //
 // The pattern syntax is:
 //
 //	pattern:
 //		{ term }
 //	term:
-//		'*'         matches any sequence of characters
-//		'?'         matches any single character
+//		'*'         matches any sequence of characters (including empty)
+//		'?'         matches any single character (byte)
 //		c           matches character c (c != '*', '?', '\\')
 //		'\\' c      matches character c
 func Match(pattern, str string) (bool, error) {
 	if countByteRight(pattern, '\\')%2 == 1 {
-		return false, ErrBadPattern // The only error pattern.
+		return false, ErrBadPattern // The only error case.
 	}
 
 	var star bool
@@ -57,24 +58,25 @@ Loop:
 	return str == "", nil
 }
 
-// scanChunk scans the given pattern.
-// scanChunk returns true if the given pattern has
-// one or more "*" as its prefix.
+// scanChunk splits off the leading chunk of the given pattern.
+// It returns star=true if the pattern begins with one or more '*'
+// (consecutive stars are treated as one), the chunk that follows
+// up to the next unescaped '*', and the rest of the pattern.
 // The chunk syntax is:
 //
 //	chunk:
 //		{ term }
 //	term:
-//		'?'         matches any single character
-//		c           matches character c (c != '*', '?')
+//		'?'         matches any single character (byte)
+//		c           matches character c (c != '*', '?', '\\')
 //		'\\' c      matches character c
 //
 // Some examples of input/output are:
 //
 //	?        : false, "?", ""
-//	?foo     : false, "?", "foo"
-//	?foo*bar : false, "?", "foo*bar"
-//	?foo?bar : false, "?", "foo?bar"
+//	?foo     : false, "?foo", ""
+//	?foo*bar : false, "?foo", "*bar"
+//	?foo?bar : false, "?foo?bar", ""
 //	*        : true, "", ""
 //	*foo     : true, "foo", ""
 //	*foo*bar : true, "foo", "*bar"
@@ -109,17 +111,18 @@ func scanChunk(pattern string) (star bool, chunk, rest string) {
 	return star, pattern, ""
 }
 
-// matchChunk reports whether the prefix of the target string
-// matches the pattern.
-// If the given pattern has single '\\' at the end of the pattern,
-// matchChunk returns false (pattern "str\\" does not match "str\\").
+// matchChunk reports whether a prefix of the target string
+// matches the chunk, and returns the remaining part of the target.
+// The returned rest is meaningful only when ok is true.
+// The chunk must not end with an unescaped '\\';
+// Match guarantees this by returning [ErrBadPattern] beforehand.
 // The chunk syntax is:
 //
 //	chunk:
 //		{ term }
 //	term:
-//		'?'         matches any single character
-//		c           matches character c (c != '*', '?')
+//		'?'         matches any single character (byte)
+//		c           matches character c (c != '*', '?', '\\')
 //		'\\' c      matches character c
 func matchChunk(chunk, target string) (ok bool, rest string) {
 	escape := false
@@ -155,8 +158,8 @@ func matchChunk(chunk, target string) (ok bool, rest string) {
 	return true, target
 }
 
-// CountBytecountByteRightRight counts the number of b from the
-// right side of s until non b found.
+// countByteRight counts the number of consecutive b
+// at the end of s.
 // For example, countByteRight("abcc",'c') returns 2.
 func countByteRight(s string, b byte) int {
 	n := 0
