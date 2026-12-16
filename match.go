@@ -125,29 +125,29 @@ func scanChunk(pattern string) (star bool, chunk, rest string) {
 //		c           matches character c (c != '*', '?', '\\')
 //		'\\' c      matches character c
 func matchChunk(chunk, target string) (ok bool, rest string) {
-	escape := false
 	for len(chunk) > 0 {
 		if len(target) == 0 {
 			return false, ""
 		}
 		switch chunk[0] {
 		case '?':
-			if escape {
-				escape = false
-				break
-			}
 			chunk = chunk[1:]
 			target = target[1:]
 			continue
 		case '\\':
-			if escape {
-				escape = false
-				break
-			}
-			escape = true
+			// Skip the '\\' and fall through (no continue) to the literal
+			// comparison below, so the escaped byte is consumed in this
+			// same iteration and never re-evaluated by this switch.
+			// Therefore no escape state needs to be carried over to the
+			// next iteration.
 			chunk = chunk[1:]
-			continue
+			if len(chunk) == 0 {
+				// Unreachable from Match, which rejects a trailing '\\'
+				// with ErrBadPattern beforehand.
+				return false, target
+			}
 		}
+		// Literal comparison: a normal byte, or the byte escaped by '\\'.
 		if chunk[0] == target[0] {
 			chunk = chunk[1:]
 			target = target[1:]
