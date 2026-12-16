@@ -1,7 +1,6 @@
 package fastmatch_test
 
 import (
-	"math/rand"
 	"path"
 	"strings"
 	"testing"
@@ -9,29 +8,43 @@ import (
 	"github.com/aileron-projects/go-fastmatch"
 )
 
+// FuzzMatch compares Match with path.Match.
+// For inputs where the two have different semantics, only Match is
+// called, to check that it does not panic or return an unexpected error:
+// '/' and '[' (path specific syntax) and non-ASCII bytes
+// (path.Match("*??", "あ") wrongly returns true).
+// The results for these inputs are covered by TestMatch instead.
 func FuzzMatch(f *testing.F) {
-	f.Fuzz(func(t *testing.T, n int8) {
-		target := randString(n / 5)  // Adjust length.
-		pattern := randString(n / 2) // Adjust length.
-		pattern = strings.TrimRight(pattern, "\\")
-		m1, _ := fastmatch.Match(pattern, target)
-		m2, _ := path.Match(pattern, target)
-		if m1 != m2 {
-			t.Errorf("Pattern:`%s` Target:`%s`", pattern, target)
+	f.Add(`f*.ba?*`, `foo.bar`)
+	f.Add(`Hello \*!`, `Hello *!`)
+	f.Add(`\*?`, `*x`)
+	f.Add(`\a\\`, `a\`)
+	f.Add(`x\`, `x\`)
+	f.Add(`*世?`, `こんにちは世界`)
+	f.Add(`\あ?`, "あ\xff")
+
+	f.Fuzz(func(t *testing.T, pattern, target string) {
+		got, err := fastmatch.Match(pattern, target)
+		if err != nil && (err != fastmatch.ErrBadPattern || got || !strings.HasSuffix(pattern, `\`)) {
+			t.Fatalf("Match(%q, %q) = %v, %v; unexpected error", pattern, target, got, err)
+		}
+
+		if !isASCII(pattern+target) || strings.ContainsAny(pattern+target, "/[") {
 			return
+		}
+		want, wantErr := path.Match(pattern, target)
+		if got != want || (err == nil) != (wantErr == nil) {
+			t.Errorf("Match(%q, %q) = %v, %v; path.Match = %v, %v",
+				pattern, target, got, err, want, wantErr)
 		}
 	})
 }
 
-func randString(n int8) string {
-	if n < 0 {
-		n = -n
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
 	}
-	pattern := []byte("aaaaabbbbbccccc*?\\")
-	m := len(pattern)
-	b := make([]byte, n)
-	for i := range b {
-		b[i] = pattern[rand.Intn(m)]
-	}
-	return string(b)
+	return true
 }
