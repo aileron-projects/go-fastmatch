@@ -1,4 +1,4 @@
-<!-- markdownlint-disable MD0013 MD033 MD041 -->
+<!-- markdownlint-disable MD013 MD033 MD041 -->
 
 <div align="center">
 
@@ -55,7 +55,7 @@ term:
 | Pattern     | Matches                        | Does not match   |
 | :---------- | :----------------------------- | :--------------- |
 | `Hello *!`  | `Hello world !!`, `Hello Go !` | `Hello world ??` |
-| `f?o`       | `foo`, `f_o`, `fあo`            | `fo`, `fooo`     |
+| `f?o`       | `foo`, `f_o`, `fあo`           | `fo`, `fooo`     |
 | `*.txt`     | `a.txt`, `dir/a.txt`           | `a.txt.bak`      |
 | `Hello \*!` | `Hello *!`                     | `Hello world !`  |
 
