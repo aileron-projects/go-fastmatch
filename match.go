@@ -2,6 +2,7 @@ package fastmatch
 
 import (
 	"errors"
+	"unicode/utf8"
 )
 
 // ErrBadPattern indicates that the pattern is malformed.
@@ -14,13 +15,17 @@ var ErrBadPattern = errors.New("go-fastmatch/fastmatch: bad pattern")
 // The only possible error is [ErrBadPattern], which is returned
 // when the pattern ends with an unescaped '\\'.
 //
+// Match is UTF-8 aware: '?' matches a single UTF-8 encoded character
+// (rune), which may consist of multiple bytes. A byte that is not part
+// of a valid UTF-8 sequence is treated as a single character.
+//
 // The pattern syntax is:
 //
 //	pattern:
 //		{ term }
 //	term:
 //		'*'         matches any sequence of characters (including empty)
-//		'?'         matches any single character (byte)
+//		'?'         matches any single character (rune)
 //		c           matches character c (c != '*', '?', '\\')
 //		'\\' c      matches character c
 func Match(pattern, str string) (bool, error) {
@@ -37,7 +42,9 @@ Loop:
 			if chunk == "" {
 				return true, nil
 			}
-			for i := 0; i <= len(str); i++ {
+			// Advance by rune so that matching never starts
+			// in the middle of a multi-byte character.
+			for i := 0; i <= len(str); i += runeLen(str[i:]) {
 				if ok, rest := matchChunk(chunk, str[i:]); ok {
 					if len(pattern) == 0 && len(rest) > 0 {
 						continue
@@ -67,7 +74,7 @@ Loop:
 //	chunk:
 //		{ term }
 //	term:
-//		'?'         matches any single character (byte)
+//		'?'         matches any single character (rune)
 //		c           matches character c (c != '*', '?', '\\')
 //		'\\' c      matches character c
 //
@@ -121,7 +128,7 @@ func scanChunk(pattern string) (star bool, chunk, rest string) {
 //	chunk:
 //		{ term }
 //	term:
-//		'?'         matches any single character (byte)
+//		'?'         matches any single character (rune)
 //		c           matches character c (c != '*', '?', '\\')
 //		'\\' c      matches character c
 func matchChunk(chunk, target string) (ok bool, rest string) {
@@ -132,7 +139,7 @@ func matchChunk(chunk, target string) (ok bool, rest string) {
 		switch chunk[0] {
 		case '?':
 			chunk = chunk[1:]
-			target = target[1:]
+			target = target[runeLen(target):]
 			continue
 		case '\\':
 			// Skip the '\\' and fall through (no continue) to the literal
@@ -156,6 +163,16 @@ func matchChunk(chunk, target string) (ok bool, rest string) {
 		return false, target
 	}
 	return true, target
+}
+
+// runeLen returns the byte length of the first rune in s.
+// It returns 1 if s is empty or starts with an invalid UTF-8 sequence.
+func runeLen(s string) int {
+	if len(s) == 0 || s[0] < utf8.RuneSelf {
+		return 1 // Fast path for ASCII.
+	}
+	_, n := utf8.DecodeRuneInString(s)
+	return n
 }
 
 // countByteRight counts the number of consecutive b

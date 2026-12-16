@@ -1,4 +1,4 @@
-<!-- markdownlint-disable MD0013 MD033 MD041 -->
+<!-- markdownlint-disable MD013 MD033 MD041 -->
 
 <div align="center">
 
@@ -47,7 +47,7 @@ pattern:
     { term }
 term:
     '*'         matches any sequence of characters (including empty)
-    '?'         matches any single character
+    '?'         matches any single character (rune)
     c           matches character c (c != '*', '?', '\\')
     '\\' c      matches character c
 ```
@@ -55,7 +55,7 @@ term:
 | Pattern     | Matches                        | Does not match   |
 | :---------- | :----------------------------- | :--------------- |
 | `Hello *!`  | `Hello world !!`, `Hello Go !` | `Hello world ??` |
-| `f?o`       | `foo`, `f_o`                   | `fo`, `fooo`     |
+| `f?o`       | `foo`, `f_o`, `fあo`           | `fo`, `fooo`     |
 | `*.txt`     | `a.txt`, `dir/a.txt`           | `a.txt.bak`      |
 | `Hello \*!` | `Hello *!`                     | `Hello world !`  |
 
@@ -70,10 +70,10 @@ returned when the pattern ends with an unescaped `\` (e.g. `foo\`).
 | :-------------------------- | ------------- | ------------- |
 | `*` matches `/`             | Yes           | No            |
 | Character classes (`[a-z]`) | No (literal)  | Yes           |
-| `?` matches                 | a single byte | a single rune |
 
 > [!NOTE]
-> `?` matches a single **byte**, so a multi-byte UTF-8 character such as `あ` requires `???`.
+> `?` matches a single UTF-8 character (rune), so `?` matches a multi-byte character such as `あ`.
+> Invalid UTF-8 bytes are matched one byte at a time.
 
 ## Benchmarks
 
@@ -86,9 +86,9 @@ go test -run=^$ -bench=. -benchmem
 Example result (Apple M4, Go 1.26):
 
 ```txt
-BenchmarkFastMatch-10        3545668     322.4 ns/op    0 B/op    0 allocs/op
-BenchmarkPathMatch-10        1000000    1190   ns/op    0 B/op    0 allocs/op
-BenchmarkFilepathMatch-10     984002    1169   ns/op    0 B/op    0 allocs/op
+BenchmarkFastMatch-10        3640104     336.2 ns/op    0 B/op    0 allocs/op
+BenchmarkPathMatch-10         965101    1168   ns/op    0 B/op    0 allocs/op
+BenchmarkFilepathMatch-10    1000000    1145   ns/op    0 B/op    0 allocs/op
 ```
 
 ## Docs & Examples

@@ -83,6 +83,23 @@ func TestMatch(t *testing.T) {
 		{`\a\?`, `a?`, true, nil},
 		{`\a\?`, `ax`, false, nil},
 		{`\*?*`, `*xyz`, true, nil},
+		{`?`, `あ`, true, nil},
+		{`??`, `あ`, false, nil},
+		{`???`, `あ`, false, nil},
+		{`??`, `あい`, true, nil},
+		{`f?o`, `fあo`, true, nil},
+		{`*??`, `あ`, false, nil},
+		{`*?`, `あい`, true, nil},
+		{`*?い`, `あい`, true, nil},
+		{`*?い`, `い`, false, nil},
+		{`*?い`, `あいい`, true, nil},
+		{`こんにちは*`, `こんにちは世界`, true, nil},
+		{`*世?`, `こんにちは世界`, true, nil},
+		{`\あ`, `あ`, true, nil},
+		{`\あ?`, `あい`, true, nil},
+		{`?`, "\xff", true, nil},
+		{`??`, "\xe3\x81", true, nil},
+		{`?`, "\xe3\x81", false, nil},
 		{`*\*?`, `foo*x`, true, nil},
 	}
 
@@ -173,6 +190,9 @@ func TestMatchChunk(t *testing.T) {
 		{`\a?`, `axy`, true, `y`},
 		{`\a\\`, `a\`, true, ``},
 		{`\a\?`, `ax`, false, `x`},
+		{`?`, `あい`, true, `い`},
+		{`?x`, `あx`, true, ``},
+		{`?`, "\xffx", true, `x`},
 	}
 
 	for i, tc := range testCases {
