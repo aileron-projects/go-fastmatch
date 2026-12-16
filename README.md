@@ -1,4 +1,4 @@
-<!-- markdownlint-disable MD033 MD041 -->
+<!-- markdownlint-disable MD0013 MD033 MD041 -->
 
 <div align="center">
 
@@ -53,7 +53,7 @@ term:
 ```
 
 | Pattern     | Matches                        | Does not match   |
-| ----------- | ------------------------------ | ---------------- |
+| :---------- | :----------------------------- | :--------------- |
 | `Hello *!`  | `Hello world !!`, `Hello Go !` | `Hello world ??` |
 | `f?o`       | `foo`, `f_o`                   | `fo`, `fooo`     |
 | `*.txt`     | `a.txt`, `dir/a.txt`           | `a.txt.bak`      |
@@ -66,11 +66,11 @@ returned when the pattern ends with an unescaped `\` (e.g. `foo\`).
 
 ### Differences from path.Match
 
-|                                   | fastmatch       | path.Match      |
-| --------------------------------- | --------------- | --------------- |
-| `*` matches `/`                   | Yes             | No              |
-| Character classes (`[a-z]`)       | No (literal)    | Yes             |
-| `?` matches                       | a single byte   | a single rune   |
+|                             | fastmatch     | path.Match    |
+| :-------------------------- | ------------- | ------------- |
+| `*` matches `/`             | Yes           | No            |
+| Character classes (`[a-z]`) | No (literal)  | Yes           |
+| `?` matches                 | a single byte | a single rune |
 
 > [!NOTE]
 > `?` matches a single **byte**, so a multi-byte UTF-8 character such as `あ` requires `???`.
